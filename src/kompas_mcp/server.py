@@ -255,11 +255,13 @@ from .advanced_tools import register
 from .drawing_tools import register as register_drawings
 from .geometry_tools import register as register_geometry
 from .runtime_tools import register as register_runtime
+from .workflow_tools import register as register_workflow
 
 register(mcp, worker)
 register_drawings(mcp, worker)
 register_geometry(mcp, worker)
 register_runtime(mcp, worker)
+register_workflow(mcp, worker)
 
 
 def main():

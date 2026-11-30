@@ -105,6 +105,16 @@ of the original archive or an engineering release. The detached
 `reference_copy_plan` has synthetic planning/security contracts; native staging
 and complete collectors still belong to the explicit caller, not an automatic
 installed repair tool.
+The registered [project/specification workflow](project-specification-workflow.md)
+now joins explicit archive staging, attach-only native diagnostics and reviewed
+cached-text authoring. Its default archive path performs no writes or COM work.
+A new 7-row/5-group/17-occurrence synthetic case passed four-cell designation/name
+writing, one Save and two exact result reopenings. On a second real assembly,
+746-file/892-edge lexical closure still left an external native SPW link and
+historical count differences: diagnostics blocked application and no real-model
+write was attempted. That real transfer is not accepted. Installed deployment,
+SOURCE/printed SPW synchronization and arbitrary project repair remain separate.
+
 There is no defensible percentage for "almost all KOMPAS" without a defined
 workflow set and edition-specific acceptance tests. Tool count is not coverage:
 a general SDK tool can reach many operations, but reach alone does not validate

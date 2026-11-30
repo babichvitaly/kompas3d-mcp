@@ -188,3 +188,14 @@ MCP-клиента и пользовательский конфиг автома
 Контракты и использование: [workflows-14](docs/workflows-14.md),
 [job-results](docs/job-results.md), [view-state](docs/view-state.md),
 [project-package](docs/project-package.md).
+
+
+Общий инструмент `project_specification_workflow` объединяет проверку архива,
+явное создание отдельной копии, нативную диагностику СП и адресную запись
+проверенного текста существующих строк. По умолчанию диагностика архива не пишет
+файлы и не запускает COM. Запись требует digest свежей диагностики и точных UUID;
+после Save обязательны два повторных открытия. Неполные нативные ссылки блокируют
+применение. CLI `project-specification --request request.json` поддерживает только
+offline-проверку и staging; нативные шаги используют постоянный MCP/SDK worker.
+Границы и отдельные положительные/отрицательные результаты:
+[project-specification-workflow](docs/project-specification-workflow.md).

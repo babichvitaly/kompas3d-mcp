@@ -67,6 +67,9 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("capabilities", help="List actual schemas/fingerprints without CAD/COM")
     sub.add_parser("verify-result", help="Verify a saved terminal result (use --help)")
+    workflow = sub.add_parser("project-specification", help="Default read-only project/SP workflow")
+    workflow.add_argument("--request", required=True)
+    workflow.add_argument("--report", help="Optional explicit new report file")
     recipe = sub.add_parser("run-recipe", help="Execute a command once; verify its fresh terminal file")
     recipe.add_argument("--terminal-result", required=True)
     recipe.add_argument("--require-artifact-verification", action="store_true")
@@ -81,6 +84,20 @@ def main(argv=None):
         if args.command == "capabilities":
             _emit(asyncio.run(capabilities()))
             return 0
+        if args.command == "project-specification":
+            from .project_specification import ProjectSpecificationRequest, execute, needs_native
+
+            request = ProjectSpecificationRequest.model_validate(read_json(args.request))
+            if args.report and (Path(args.report).exists() or not Path(args.report).parent.is_dir()):
+                raise ValueError("Report must be a new file in an existing directory")
+            if needs_native(request):
+                raise ValueError(
+                    "Native workflow requires the persistent MCP/SDK STA backend so failed "
+                    "owned RAM can be inspected and reconciled; CLI supports archive modes only"
+                )
+            result = execute(request)
+            _emit(result, args.report)
+            return int(result.get("phase") == "failed")
         if args.command == "run-recipe":
             from .job_results import verify_result_file
 
