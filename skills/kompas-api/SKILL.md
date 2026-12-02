@@ -66,6 +66,33 @@ If a required feature has no reliable Automation signature, report the exact
 limitation and investigate the documented API7 equivalent. Do not invent success
 or replace native parametric geometry with a mesh without making that tradeoff clear.
 
+## Verified KOMPAS-3D v25 API7 ESKD/GOST drawing & `.spw` rules
+
+Prefer the typed runtime-15 MCP tools (`configure_drawing_sheet`, `create_associative_view`,
+`create_section_view`, `draw_position_leader`, `draw_table`, `draw_technical_requirements`,
+`build_specification`, `inspect_specification`, `audit_drawing_layout`) over raw COM calls.
+When dropping down to API7 for custom 2D/BOM work, enforce these verified v25 invariants:
+
+- **Sheet numbering persistence (`Лист`/`Листов`):** On `IKompasDocument2D.DocumentSettings`
+  (`IDrawingDocumentSettings`), set `SheetAutoNumber = False`, `SheetFirstNumber = N`,
+  `SheetAutoCount = False`, `SheetsCount = Total` before `Stamp.Update()`, otherwise KOMPAS
+  wipes cell `7` and resets cell `8` to `"1"` on `SaveAs`.
+- **Suppressing floating auto-labels:** `IViewDesignation` properties (`ShowName`, `ShowScale`,
+  `ShowTurn`, `ShowUnfold`, `ShowAngle`, `ShowPage`, `ShowZone`) are reset by `Rebuild()`.
+  Set them to `False` **after** `Rebuild()`, then call `view.Update()`.
+- **Preventing PDF page inflation on cropped views:** On `IAssociationViewElements`, disable
+  not only `Project*` flags but also `CreateAxis`, `CreateCentresMarkers`,
+  `CreateCircularCentres`, and `CreateLinearCentres`. After `CreateLocalView(circle)`, also
+  delete any remaining unclipped items in `ISymbols2DContainer` (`CentreMarkers`, `AxisLines`,
+  `CircularsCentries`, `LinearsCentries`), otherwise KOMPAS exports oversized non-standard PDFs.
+- **Exact cut-line labels:** Set `cut_line.AutoSorted = False` before writing `cut_line.Text.Str`
+  so KOMPAS does not silently rename cut letters.
+- **`GOST type A` font hygiene in CDW `DrawingTexts`:** Replace `—`/`–` with `-`, `×` with
+  Cyrillic `х`, and `Ø` with `диам. ` (raw Unicode glyphs corrupt to `□`, `4`, and `Ш`).
+- **Native `.spw` specifications:** Explicitly assign `""` to column 6 (`Кол.`) for section `5`
+  (Documentation) and section `35` (Materials) — otherwise KOMPAS defaults it to `"1"`. Read
+  back rows after `Update()` to get KOMPAS's actual auto-assigned position numbers.
+
 ## Task-specific SDK routes
 
 Read only the relevant reference:

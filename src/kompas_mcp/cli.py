@@ -76,11 +76,35 @@ def main(argv=None):
         command.add_argument("--plan", required=True)
         command.add_argument("--destination", required=True)
         command.add_argument("--report", help="New JSON file; never overwrite")
+    pdf_cmd = sub.add_parser("audit-pdf", help="Verify exact GOST paper sizes across all pages of a PDF")
+    pdf_cmd.add_argument("pdf_path", help="Path to PDF file to audit")
+    pdf_cmd.add_argument(
+        "--expected-format",
+        action="append",
+        dest="expected_formats",
+        help="Expected GOST format (e.g. A3, A4, A4 portrait). Repeat per page or pass once for all pages",
+    )
+    pdf_cmd.add_argument("--tolerance-mm", type=float, default=3.0)
+    pdf_cmd.add_argument("--report", help="New JSON file; never overwrite")
     args = parser.parse_args(argv)
     try:
         if args.command == "capabilities":
             _emit(asyncio.run(capabilities()))
             return 0
+        if args.command == "audit-pdf":
+            if args.report:
+                target = Path(args.report)
+                if target.exists() or not target.parent.is_dir():
+                    raise ValueError("Report must be a new file in an existing directory")
+            from .layout_audit import audit_pdf_pages
+
+            report = audit_pdf_pages(
+                args.pdf_path,
+                expected_formats=args.expected_formats,
+                tolerance_mm=args.tolerance_mm,
+            )
+            _emit(report, args.report)
+            return 0 if report["passed"] else 1
         if args.command == "run-recipe":
             from .job_results import verify_result_file
 

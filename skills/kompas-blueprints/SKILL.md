@@ -51,3 +51,18 @@ bounding box alone cannot prove a correct reconstruction.
 Save M3D and requested exchange formats. Deliver the model path, ledger path,
 source identifier, key checks, and any remaining ambiguity. If a dimension was
 not available, say what you assumed and which feature it affects.
+
+## Authoring & auditing GOST/ESKD drawings and PDFs
+
+When producing native KOMPAS-3D drawings (`.cdw`) or specifications (`.spw`) from a model:
+
+- Enforce GOST linear-dimension paper clearances so dimension digits never collide with view
+  contours: bottom horizontal `>= 11 mm` below contour (digits sit above the dim line), right
+  vertical `>= 12 mm` right of contour (digits sit left of the dim line), top horizontal
+  `>= 7 mm`, left vertical `>= 8 mm`, and `+9 mm` per additional dimension tier.
+- Keep left-facing position leader shelves away from the `X = 20 mm` GOST border (`shelf_x >= 28 mm`),
+  and place wrapped GOST 2.316 technical requirements above the title block (`y >= 64 mm` for
+  Form 1, `y >= 24 mm` for Form 2a).
+- Run `audit_drawing_layout` (with `pdf_path` after PDF export) or `kompas-cad audit-pdf` to
+  catch frame crossings, stamp overlaps, contour-crowding dimensions, corrupt `GOST type A`
+  glyphs, and inflated non-standard PDF page dimensions before final visual inspection.

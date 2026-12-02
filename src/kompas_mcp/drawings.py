@@ -20,7 +20,7 @@ from .backend import require
 from .documents import _cast, _document
 from .instrumentation import timed_phase
 from .job_results import phase
-from .project_copy import native_document, verify_external_isolation
+from .project_copy import is_installed_kompas_lyt, native_document, verify_external_isolation
 
 GEOMETRY = {
     "lines": ("LineSegments", "LineSegment", ("X1", "Y1", "X2", "Y2", "Style")),
@@ -96,7 +96,9 @@ def _dependency_snapshot(k, doc, root, sources=()):
     def add_links(owner):
         for row in verify_external_isolation(k, owner, root):
             path = Path(row["path"]).resolve()
-            if not path.is_file() or not path.is_relative_to(root):
+            if not path.is_file() or (
+                not path.is_relative_to(root) and not is_installed_kompas_lyt(path)
+            ):
                 raise ValueError(f"Missing or outside-copy dependency: {path}")
             files.add(path)
 
@@ -117,8 +119,17 @@ def _dependency_snapshot(k, doc, root, sources=()):
     return {str(path): _file_hash(path) for path in sorted(files)}
 
 
+_STANDARD_STAMP_CELL_IDS = (
+    *range(1, 27),
+    *range(31, 36),
+    *range(110, 116),
+    *range(130, 136),
+    *range(210, 216),
+)
+
+
 def _stamp(sheet, limit):
-    """SDK GetNextColumnId enumerates nonempty cells, rather than guessed IDs."""
+    """SDK GetNextColumnId enumerates nonempty cells, with GOST cell fallback for v25 RO stamps."""
     stamp = sheet.Stamp
     result = {}
     cell = 0
@@ -129,6 +140,14 @@ def _stamp(sheet, limit):
         if str(cell) in result or len(result) >= limit:
             raise RuntimeError("Stamp enumeration repeated an ID or exceeded the inventory limit")
         result[str(cell)] = _text_value(stamp.Text(cell))
+    if not result and hasattr(stamp, "IsCellPresent"):
+        for cid in _STANDARD_STAMP_CELL_IDS:
+            if len(result) >= limit:
+                break
+            if stamp.IsCellPresent(cid):
+                val = _text_value(stamp.Text(cid))
+                if val:
+                    result[str(cid)] = val
     return result
 
 

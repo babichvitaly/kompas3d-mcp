@@ -15,7 +15,7 @@
 
 Локальный MCP-сервер, с которым ИИ-агент создаёт и редактирует модели в **КОМПАС-3D** по текстовому описанию, чертежу или PDF. Результат: редактируемая модель с нативными операциями КОМПАС, а также экспорт в STEP, STL и IGES.
 
-**60 инструментов, 3 навыка для агента и доступ к API5/API7.** Помимо моделирования: параметры и выражения, сборки, чертежи, размеры, материалы и работа с документами. Проверено на **Windows, КОМПАС-3D v25 Home и Python 3.12**.
+**72 инструмента, 3 навыка для агента и доступ к API5/API7.** Помимо моделирования: параметры и выражения, сборки, чертежи ЕСКД, нативные спецификации ГОСТ 2.106, аудит вёрстки/PDF, материалы и работа с документами. Проверено на **Windows, КОМПАС-3D v25 и Python 3.12**.
 
 Редакция 13 добавляет проверяемую версию/схему сервера, состояние очереди и время
 операций, краткую инвентаризацию и безопасное пакетное закрытие документов,
@@ -186,5 +186,18 @@ uv run ruff check src tests scripts
 MCP-клиента и пользовательский конфиг автоматически не изменяются.
 
 Контракты и использование: [workflows-14](docs/workflows-14.md),
+[workflows-15](docs/workflows-15.md),
 [job-results](docs/job-results.md), [view-state](docs/view-state.md),
 [project-package](docs/project-package.md).
+
+# Development package 0.2.0.dev5 (runtime 15)
+
+Добавлены 9 типизированных инструментов ЕСКД/ГОСТ и CLI-команда `kompas-cad audit-pdf`:
+
+- **Лист и основная надпись:** `configure_drawing_sheet` (форматы `A4`–`A1`, `GRAPHIC_2023.LYT`, фиксация ручной нумерации `Лист`/`Листов` через `IDrawingDocumentSettings` от сброса при `SaveAs`).
+- **Виды и разрезы:** `create_associative_view` и `create_section_view` (`UseOcclusion=False`, подавление автоосей/автометок `IAssociationViewElements`/`IViewDesignation` после `Rebuild`, круговой вырыв по 3D-точке `crop_target_world` и очистка необрезанных `CentreMarkers`/`AxisLines`).
+- **Аннотации и шрифт ГОСТ:** `draw_position_leader`, `draw_table`, `draw_technical_requirements`, санитизация `GOST type A` (`—`/`–`→`-`, `×`→`х`, `Ø`→`диам. `).
+- **Спецификации ГОСТ 2.106 (`.spw`):** `build_specification` и `inspect_specification` с возвратом автонумерованных позиций `position_by_name`.
+- **Аудит вёрстки и PDF:** `audit_drawing_layout` и офлайн-команда `kompas-cad audit-pdf`.
+
+Подробности, контракты и границы приёмки: [workflows-15](docs/workflows-15.md).

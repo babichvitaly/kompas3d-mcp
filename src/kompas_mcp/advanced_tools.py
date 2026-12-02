@@ -155,11 +155,20 @@ def register(mcp, worker):
 
     @mcp.tool()
     async def draw_text(
-        drawing_handle: str, text: str, x: float, y: float, angle: float = 0, view_number: int = 0
+        drawing_handle: str,
+        text: str,
+        x: float,
+        y: float,
+        angle: float = 0,
+        view_number: int = 0,
+        sanitize_gost_font: bool = False,
     ) -> dict:
         """Add native editable text to a drawing/fragment view; position mm and angle degrees."""
         return await worker.call(
-            lambda k: documents.draw_text(k, drawing_handle, text, x, y, angle, view_number)
+            lambda k: documents.draw_text(
+                k, drawing_handle, text, x, y, angle, view_number,
+                sanitize_gost_font=sanitize_gost_font,
+            )
         )
 
     @mcp.tool()

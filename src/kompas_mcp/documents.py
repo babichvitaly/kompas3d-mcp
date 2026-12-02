@@ -493,12 +493,23 @@ def draw_linear_dimension(
 
 
 def draw_text(
-    k, drawing_handle: str, text: str, x: float, y: float, angle: float = 0, view_number: int = 0
+    k,
+    drawing_handle: str,
+    text: str,
+    x: float,
+    y: float,
+    angle: float = 0,
+    view_number: int = 0,
+    sanitize_gost_font: bool = False,
 ):
     """Draw native editable text using the document's default text style."""
     _finite(x, y, angle)
     if not text.strip():
         raise ValueError("Text cannot be blank")
+    if sanitize_gost_font:
+        from .drawing_authoring import sanitize_gost_text
+
+        text = sanitize_gost_text(text)
     view = _drawing_view(k, drawing_handle, view_number)
     drawing_text = require(_cast(k, view, "IDrawingContainer").DrawingTexts.Add(), "add text")
     drawing_text.X, drawing_text.Y, drawing_text.Angle = x, y, angle

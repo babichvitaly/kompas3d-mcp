@@ -85,18 +85,36 @@ def external_links(k, doc, recursive=False):
             for name, kind in zip(names, types, strict=True)]
 
 
+def is_installed_kompas_lyt(path: Path) -> bool:
+    """True only for existing read-only KOMPAS system layout libraries (ASCON/KOMPAS*/Sys/*.lyt)."""
+    if path.suffix.lower() != ".lyt" or not path.is_file():
+        return False
+    parents = path.parents
+    if len(parents) < 3:
+        return False
+    return (
+        parents[0].name.casefold() == "sys"
+        and "kompas" in parents[1].name.casefold()
+        and parents[2].name.casefold() == "ascon"
+    )
+
+
 def verify_external_isolation(k, doc, copy_root):
     """Check non-component dependencies too, without opening or rebuilding them.
 
     Recursive=True is read-only here. It is never used for ReplaceExternalFilesNames.
     This allows unsaved edits in a copied sketch while protecting linked geometry,
     variable sources, resources and other files outside the declared copy root.
+    Installed KOMPAS system layout libraries (ASCON/KOMPAS*/Sys/*.lyt) are treated
+    as read-only runtime resources and still hashed by callers.
     """
     folder = Path(copy_root).resolve()
     links = external_links(k, doc, recursive=True)
     for link in links:
         path = Path(link["path"])
-        if not path.is_file() or not path.is_relative_to(folder):
+        if not path.is_file():
+            raise ValueError(f"Missing or outside-copy external dependency: {path}")
+        if not path.is_relative_to(folder) and not is_installed_kompas_lyt(path):
             raise ValueError(f"Missing or outside-copy external dependency: {path}")
     return links
 

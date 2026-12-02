@@ -90,3 +90,29 @@ def test_interrupted_wait_does_not_terminate_uncertain_child(tmp_path, monkeypat
         main(["run-recipe", "--terminal-result", str(target), "--", "synthetic-recipe"])
     assert json.loads(capsys.readouterr().out)["phase"] == "reconciliation_required"
     assert target.with_name(target.name + ".recipe-lease.json").exists()
+
+
+def test_audit_pdf_cli_passes_and_fails(tmp_path, capsys):
+    import pymupdf
+
+    from kompas_mcp.layout_audit import PT_PER_MM
+
+    good_pdf = tmp_path / "good.pdf"
+    doc = pymupdf.open()
+    doc.new_page(width=420.0 * PT_PER_MM, height=297.0 * PT_PER_MM)
+    doc.save(str(good_pdf))
+    doc.close()
+
+    report_path = tmp_path / "pdf_report.json"
+    assert main(["audit-pdf", str(good_pdf), "--expected-format", "A3", "--report", str(report_path)]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["passed"] is True
+    assert json.loads(report_path.read_text())["page_count"] == 1
+
+    bad_pdf = tmp_path / "bad.pdf"
+    doc2 = pymupdf.open()
+    doc2.new_page(width=420.0 * PT_PER_MM, height=1200.0 * PT_PER_MM)
+    doc2.save(str(bad_pdf))
+    doc2.close()
+    assert main(["audit-pdf", str(bad_pdf)]) == 1
+    assert json.loads(capsys.readouterr().out)["passed"] is False

@@ -43,6 +43,15 @@ def test_stdio_schema_and_blueprint_image(tmp_path):
                 "export_drawing", "create_isolated_copy", "create_collision_fixture",
                 "set_sketch_frame",
                 "inspect_body_components",
+                "configure_drawing_sheet",
+                "create_associative_view",
+                "create_section_view",
+                "draw_position_leader",
+                "draw_table",
+                "draw_technical_requirements",
+                "build_specification",
+                "inspect_specification",
+                "audit_drawing_layout",
             } <= tools.keys()
             assert tools["constrain_sketch"].inputSchema["properties"]["dry_run"]["default"] is True
             assert tools["rebind_component_sources"].inputSchema["properties"]["dry_run"]["default"] is True
