@@ -52,6 +52,10 @@ def test_stdio_schema_and_blueprint_image(tmp_path):
                 "build_specification",
                 "inspect_specification",
                 "audit_drawing_layout",
+                "draw_electrical_symbol",
+                "draw_wire_routes",
+                "build_electrical_schematic",
+                "build_element_list",
             } <= tools.keys()
             assert tools["constrain_sketch"].inputSchema["properties"]["dry_run"]["default"] is True
             assert tools["rebind_component_sources"].inputSchema["properties"]["dry_run"]["default"] is True

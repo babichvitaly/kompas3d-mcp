@@ -66,3 +66,14 @@ When producing native KOMPAS-3D drawings (`.cdw`) or specifications (`.spw`) fro
 - Run `audit_drawing_layout` (with `pdf_path` after PDF export) or `kompas-cad audit-pdf` to
   catch frame crossings, stamp overlaps, contour-crowding dimensions, corrupt `GOST type A`
   glyphs, and inflated non-standard PDF page dimensions before final visual inspection.
+
+## Authoring GOST 2.701 / 2.702 electrical schematics (E3) and element lists (PE3)
+
+- Use `build_electrical_schematic`, `draw_electrical_symbol`, `draw_wire_routes`, and
+  `build_element_list` on open writable `.cdw` documents.
+- Cell 6 (`Масштаб`) on schematics (`Э3`) and element lists (`ПЭ3`) is cleared automatically
+  per GOST 2.701. Keep left-zone headers and `ПЭ3` tables below `Y = 274 mm` so they stay clear
+  of the top-left inverted designation block (`Y = 278..292 mm`).
+- Mark explosion-protected (`Ex e`) enclosures and junction boxes with `forbid_arcing: true` so
+  overcurrent fuses/breakers (`fuse`/`breaker`) accidentally placed inside restricted Ex zones
+  are flagged (or blocked with `strict_ex_check=True`).
