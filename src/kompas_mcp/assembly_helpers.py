@@ -273,7 +273,7 @@ def _build_native_fastener_m3d(
         k.save(doc_id, str(out_file), overwrite=True)
     finally:
         try:
-            k.document(doc_id).Close()
+            k.document(doc_id).close()
         except Exception:
             pass
     return out_file

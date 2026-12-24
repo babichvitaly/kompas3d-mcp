@@ -268,7 +268,7 @@ def create_sheet_body(
     sm_body.Sketch = sketch7
     sm_body.Thickness = float(thickness)
     sm_body.Radius = radius
-    sm_body.Coefficient = float(k_factor)
+    sm_body.BendCoefficient = float(k_factor)
     sm_body.Direction = bool(not reverse)
     require(sm_body.Update(), "create sheet metal body")
 
@@ -304,10 +304,10 @@ def unfold_to_dxf(
         )
 
     body = bodies.SheetMetalBody(0)
-    was_unbent = bool(getattr(body, "Unbend", False))
+    was_unbent = bool(getattr(body, "Straighten", False))
     try:
         if not was_unbent:
-            body.Unbend = True
+            body.Straighten = True
             require(body.Update(), "unfold sheet-metal body")
         # Export flat pattern via temporary 2D drawing view -> DXF
         app7 = k.app.ksGetApplication7()
@@ -328,7 +328,7 @@ def unfold_to_dxf(
     finally:
         if not was_unbent:
             try:
-                body.Unbend = False
+                body.Straighten = False
                 body.Update()
             except Exception:
                 pass

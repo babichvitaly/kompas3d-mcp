@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import math
+import shutil
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
@@ -127,9 +128,7 @@ def render_views(
             rendered.append((view_name, png_path.read_bytes()))
         return compose_view_grid(rendered, max_px=max(512, min(int(max_px), 2400)))
     finally:
-        for p in stage_dir.glob("*"):
-            p.unlink(missing_ok=True)
-        stage_dir.rmdir()
+        shutil.rmtree(stage_dir, ignore_errors=True)
 
 
 def audit_assembly_links(k, document_id: str) -> dict:
