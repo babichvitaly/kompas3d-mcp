@@ -8,11 +8,13 @@ from uuid import uuid4
 from mcp.server.fastmcp import FastMCP, Image
 from pydantic import JsonValue
 
+from .guardrails import SessionGuard, WorkstationPolicy, apply_policy_to_mcp
 from .models import ExtrusionSpec, RevolutionSpec, SketchSpec
 from .runtime_tools import LOADED_CODE_FINGERPRINT
 from .worker import ComWorker
 
 worker = ComWorker(runtime_metadata={"loaded_code_fingerprint": LOADED_CODE_FINGERPRINT})
+guard = SessionGuard()
 
 
 @asynccontextmanager
@@ -75,8 +77,16 @@ async def create_part(name: str = "Part") -> dict:
 
 @mcp.tool()
 async def open_model(path: str) -> dict:
-    """Open native M3D/A3D or import STEP/IGES/STL, returning an explicit document ID."""
-    return await worker.call(lambda k: k.open_document(path))
+    """Open native M3D/A3D or import STEP/IGES/STL/SLDPRT/SLDASM, returning an explicit document ID."""
+    checked = guard.policy.check_path(path, label="path")
+    guard.before_call("open_model", {"path": str(checked)})
+    try:
+        res = await worker.call(lambda k: k.open_document(str(checked)))
+        guard.record_success()
+        return res
+    except Exception as exc:
+        guard.record_error("open_model", exc)
+        raise
 
 
 @mcp.tool()
@@ -115,13 +125,33 @@ async def inspect_model(document_id: str) -> dict:
 @mcp.tool()
 async def save_model(document_id: str, path: str, overwrite: bool = False) -> dict:
     """Save editable native M3D/A3D at an absolute path; no overwrite by default."""
-    return await worker.call(lambda k: k.save(document_id, path, overwrite))
+    checked = guard.policy.check_path(path, label="path")
+    if overwrite and not guard.policy.allow_overwrite:
+        raise PermissionError("overwrite=True is disabled by workstation policy")
+    guard.before_call("save_model", {"document_id": document_id, "path": str(checked), "overwrite": overwrite})
+    try:
+        res = await worker.call(lambda k: k.save(document_id, str(checked), overwrite))
+        guard.record_success()
+        return res
+    except Exception as exc:
+        guard.record_error("save_model", exc)
+        raise
 
 
 @mcp.tool()
 async def export_model(document_id: str, path: str, overwrite: bool = False) -> dict:
     """Export STEP/STL/IGES. Availability depends on installed KOMPAS license/converters."""
-    return await worker.call(lambda k: k.export(document_id, path, overwrite))
+    checked = guard.policy.check_path(path, label="path")
+    if overwrite and not guard.policy.allow_overwrite:
+        raise PermissionError("overwrite=True is disabled by workstation policy")
+    guard.before_call("export_model", {"document_id": document_id, "path": str(checked), "overwrite": overwrite})
+    try:
+        res = await worker.call(lambda k: k.export(document_id, str(checked), overwrite))
+        guard.record_success()
+        return res
+    except Exception as exc:
+        guard.record_error("export_model", exc)
+        raise
 
 
 @mcp.tool()
@@ -151,7 +181,8 @@ def blueprint_view(
 
     from PIL import Image as PILImage
 
-    source = Path(path).resolve()
+    checked = guard.policy.check_path(path, label="path")
+    source = Path(checked).resolve()
     if page < 1:
         raise ValueError("page must be >= 1")
     if crop and not (0 <= crop[0] < crop[2] <= 1 and 0 <= crop[1] < crop[3] <= 1):
@@ -257,6 +288,7 @@ from .electrical_tools import register as register_electrical
 from .eskd_tools import register as register_eskd
 from .geometry_tools import register as register_geometry
 from .runtime_tools import register as register_runtime
+from .workstation_tools import register as register_workstation
 
 register(mcp, worker)
 register_drawings(mcp, worker)
@@ -264,9 +296,41 @@ register_electrical(mcp, worker)
 register_eskd(mcp, worker)
 register_geometry(mcp, worker)
 register_runtime(mcp, worker)
+register_workstation(mcp, worker, guard)
 
 
-def main():
+def main(argv: list[str] | None = None):
+    import argparse
+
+    parser = argparse.ArgumentParser(prog="kompas3d-mcp", description="KOMPAS-3D MCP server")
+    parser.add_argument("--policy", help="Path to workstation-policy.json")
+    parser.add_argument("--profile", choices=("cad", "eskd", "electrical", "full"))
+    parser.add_argument("--workspace-root", action="append", dest="workspace_roots")
+    parser.add_argument("--max-calls", type=int, dest="max_calls_per_session")
+    parser.add_argument("--max-preview-px", type=int)
+    parser.add_argument("--disable-escape-hatch", action="store_true")
+    parser.add_argument("--no-overwrite", action="store_true")
+    args = parser.parse_args(argv)
+
+    policy = WorkstationPolicy.load(args.policy)
+    updates = {}
+    if args.profile:
+        updates["profile"] = args.profile
+    if args.workspace_roots:
+        updates["workspace_roots"] = args.workspace_roots
+    if args.max_calls_per_session is not None:
+        updates["max_calls_per_session"] = args.max_calls_per_session
+    if args.max_preview_px is not None:
+        updates["max_preview_px"] = args.max_preview_px
+    if args.disable_escape_hatch:
+        updates["disable_escape_hatch"] = True
+    if args.no_overwrite:
+        updates["allow_overwrite"] = False
+    if updates:
+        policy = policy.model_copy(update=updates)
+
+    guard.reset(policy)
+    apply_policy_to_mcp(mcp, policy)
     mcp.run(transport="stdio")
 
 

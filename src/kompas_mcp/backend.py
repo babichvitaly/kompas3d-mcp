@@ -1,11 +1,43 @@
 """Small API5 adapter. Dynamic COM dispatch is confined to this module."""
 
+import math
 import os
 import re
+import shutil
+import tempfile
 from pathlib import Path
 from uuid import uuid4
 
 from .models import Arc, Circle, ExtrusionSpec, RevolutionSpec, SketchSpec
+
+
+def is_empty_bounds(bounds) -> bool:
+    """Return True if KOMPAS GetGabarit returned an empty/invalid bounding box (e.g. ±1e300)."""
+    if not bounds or len(bounds) < 7:
+        return True
+    ok = bool(bounds[0])
+    coords = bounds[1:7]
+    if not ok:
+        return True
+    if any(not isinstance(v, (int, float)) or not math.isfinite(v) or abs(v) > 1e9 for v in coords):
+        return True
+    x1, y1, z1, x2, y2, z2 = coords
+    return (x2 < x1 - 1e-6) or (y2 < y1 - 1e-6) or (z2 < z1 - 1e-6)
+
+
+def _is_unc_path(path: Path) -> bool:
+    return str(path).startswith(("\\\\", "//"))
+
+
+def _transform_sketch_point(plane: str, pt: tuple[float, float], world_coords: bool) -> tuple[float, float]:
+    """Map user (u, v) to KOMPAS local sketch coordinates.
+
+    On KOMPAS o3d_planeYOZ (YZ), local sketch X is inverted relative to world +Y.
+    When world_coords=True, negate u on YZ so (u, v) matches world (+Y, +Z) directly.
+    """
+    if world_coords and plane == "YZ":
+        return (-float(pt[0]), float(pt[1]))
+    return (float(pt[0]), float(pt[1]))
 
 
 def com_identity(obj):
@@ -195,15 +227,32 @@ class Kompas:
             ".igs",
             ".iges",
             ".stl",
+            ".sldprt",
+            ".sldasm",
         }:
-            raise ValueError("Expected an existing native model or STEP/IGES/STL file")
+            raise ValueError("Expected an existing native model or STEP/IGES/STL/SLDPRT/SLDASM file")
         self.connect()
         collection = self.app.ksGetApplication7().Documents
         before = {str(collection.Item(i).Reference) for i in range(collection.Count)}
         doc = self.api.ksDocument3D(self.app.Document3D())
         require(doc.Open(str(source), False), "open document")
         token = self.register_document(doc, owned=str(doc.reference) not in before)
-        return {"document_id": token, "path": str(source)}
+        bounds = None
+        empty_body = False
+        try:
+            bounds = list(doc.GetPart(-1).GetGabarit(True, True))
+            empty_body = is_empty_bounds(bounds)
+        except Exception:
+            pass
+        result = {"document_id": token, "path": str(source), "empty_body": empty_body}
+        if bounds is not None:
+            result["bounds_raw"] = bounds
+        if empty_body:
+            result["warning"] = (
+                "Imported/opened model has empty bounding box (no solid geometry). "
+                "Verify source CAD format or rebuild as native M3D before placing in assembly."
+            )
+        return result
 
     def entity(self, document_id, entity_id):
         entry = self.entities.get(entity_id)
@@ -231,7 +280,12 @@ class Kompas:
             definition = plane_offset.GetDefinition()
             require(definition.SetPlane(plane), "set offset reference plane")
             definition.offset = abs(spec.offset)
-            definition.direction = spec.offset > 0
+            # KOMPAS o3d_planeYOZ normal points toward -X; invert direction when world_coords=True
+            # so positive offset on YZ moves toward world +X.
+            if spec.world_coords and spec.plane == "YZ":
+                definition.direction = spec.offset < 0
+            else:
+                definition.direction = spec.offset > 0
             require(plane_offset.Create(), "create offset plane")
             plane = plane_offset
         entity = part.NewEntity(self.constants["o3d_sketch"])
@@ -243,23 +297,35 @@ class Kompas:
         try:
             for curve in spec.curves:
                 if isinstance(curve, Circle):
-                    require(drawing.ksCircle(*curve.center, curve.radius, 1), "draw circle")
+                    cx, cy = _transform_sketch_point(spec.plane, curve.center, spec.world_coords)
+                    require(drawing.ksCircle(cx, cy, curve.radius, 1), "draw circle")
                 elif isinstance(curve, Arc):
+                    cx, cy = _transform_sketch_point(spec.plane, curve.center, spec.world_coords)
+                    sa, ea, ccw = curve.start_angle, curve.end_angle, curve.counterclockwise
+                    if spec.world_coords and spec.plane == "YZ":
+                        sa = (180.0 - sa) % 360.0
+                        ea = (180.0 - ea) % 360.0
+                        ccw = not ccw
                     require(
                         drawing.ksArcByAngle(
-                            *curve.center,
+                            cx,
+                            cy,
                             curve.radius,
-                            curve.start_angle,
-                            curve.end_angle,
-                            1 if curve.counterclockwise else -1,
+                            sa,
+                            ea,
+                            1 if ccw else -1,
                             1,
                         ),
                         "draw arc",
                     )
                 else:
-                    pairs = list(zip(curve.points, curve.points[1:]))
+                    pts = [
+                        _transform_sketch_point(spec.plane, p, spec.world_coords)
+                        for p in curve.points
+                    ]
+                    pairs = list(zip(pts, pts[1:]))
                     if curve.closed:
-                        pairs.append((curve.points[-1], curve.points[0]))
+                        pairs.append((pts[-1], pts[0]))
                     for a, b in pairs:
                         require(
                             drawing.ksLineSeg(*a, *b, 3 if curve.construction else 1), "draw line"
@@ -329,6 +395,18 @@ class Kompas:
 
         target = output_path(path, {".m3d", ".a3d"}, overwrite)
         before = save_evidence(target)
+        if _is_unc_path(target):
+            # KOMPAS SaveAs directly onto UNC/prl_fs shares can silently write empty bodies
+            # or fail on file locks; stage locally first and copy atomically.
+            stage_dir = Path(tempfile.gettempdir()) / f"kompas-save-{uuid4().hex}"
+            stage_dir.mkdir(parents=True, exist_ok=True)
+            stage_file = stage_dir / target.name
+            try:
+                require(doc.SaveAs(str(stage_file)), "save native document to local staging")
+                shutil.copy2(stage_file, target)
+            finally:
+                shutil.rmtree(stage_dir, ignore_errors=True)
+            return {**self.file_result(target), "staged_unc_save": True}
         require(doc.SaveAs(str(target)), "save native document")
         evidence = verify_save(target, before, doc.fileName)
         return {**self.file_result(target), **evidence}

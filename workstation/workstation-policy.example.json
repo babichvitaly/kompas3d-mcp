@@ -1,0 +1,12 @@
+{
+  "profile": "eskd",
+  "workspace_roots": [
+    "C:\\Work\\KOMPAS_Projects"
+  ],
+  "disable_escape_hatch": true,
+  "allow_overwrite": false,
+  "max_calls_per_session": 150,
+  "max_consecutive_same_errors": 3,
+  "max_consecutive_identical_calls": 3,
+  "max_preview_px": 1024
+}

@@ -28,7 +28,7 @@ def test_install_preserves_config_and_is_repeatable(tmp_path):
     assert installed.startswith(original)
     assert tomllib.loads(installed)["mcp_servers"]["kompas3d"]["command"] == sys.executable
     assert (tmp_path / "config.toml.before-kompas3d").read_text() == original
-    assert len(list((tmp_path / "skills").glob("*/SKILL.md"))) == 3
+    assert len(list((tmp_path / "skills").glob("*/SKILL.md"))) == 4
     assert install(tmp_path).returncode == 0
     assert config.read_text(encoding="utf-8") == installed
 

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "kompas3d": {
+      "command": "C:\\Work\\KOMPAS_Agent\\.venv\\Scripts\\kompas3d-mcp.exe",
+      "args": [
+        "--policy",
+        "C:\\Work\\KOMPAS_Agent\\workstation-policy.json"
+      ],
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}

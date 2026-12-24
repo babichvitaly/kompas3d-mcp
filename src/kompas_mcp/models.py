@@ -54,6 +54,7 @@ class SketchSpec(Model):
     plane: Literal["XY", "XZ", "YZ"] = "XY"
     offset: Number = 0
     support_entity_id: str | None = None
+    world_coords: bool = False
     curves: Annotated[list[Curve], Field(min_length=1, max_length=2000)]
 
     @model_validator(mode="after")

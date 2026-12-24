@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kompas3d-mcp"
-version = "0.2.0.dev6"
+version = "0.2.0.dev7"
 description = "Local KOMPAS-3D MCP server and blueprint modeling workflows"
 readme = "README.md"
 license = "MIT"
@@ -30,7 +30,7 @@ dev = ["pytest>=8", "ruff>=0.12"]
 packages = ["src/kompas_mcp"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/skills", "/scripts", "/tests", "/docs", "/README.md", "/README.en.md", "/CONTRIBUTING.md", "/install.ps1", "/pyproject.toml", "/uv.lock", "/LICENSE"]
+include = ["/src", "/skills", "/scripts", "/tests", "/docs", "/workstation", "/README.md", "/README.en.md", "/CONTRIBUTING.md", "/install.ps1", "/pyproject.toml", "/uv.lock", "/LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
