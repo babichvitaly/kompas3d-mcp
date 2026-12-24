@@ -88,7 +88,8 @@ $policyObj = [ordered]@{
     max_consecutive_identical_calls = 3
     max_preview_px = $MaxPreviewPx
 }
-$policyObj | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 $policyPath
+$utf8NoBom = New-Object System.Text.UTF8Encoding $false
+[System.IO.File]::WriteAllText($policyPath, ($policyObj | ConvertTo-Json -Depth 4), $utf8NoBom)
 Write-Host "[OK] Policy written: $policyPath" -ForegroundColor Green
 
 # 5. Write ready-to-use OpenClaw MCP config
@@ -102,7 +103,7 @@ $openclawObj = [ordered]@{
         }
     }
 }
-$openclawObj | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 $openclawCfgPath
+[System.IO.File]::WriteAllText($openclawCfgPath, ($openclawObj | ConvertTo-Json -Depth 5), $utf8NoBom)
 Write-Host "[OK] OpenClaw MCP snippet written: $openclawCfgPath" -ForegroundColor Green
 Write-Host ""
 Write-Host "Next step: copy $openclawCfgPath into OpenClaw MCP config and add skills\kompas-openclaw-constructor\SKILL.md." -ForegroundColor Cyan

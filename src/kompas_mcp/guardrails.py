@@ -106,7 +106,7 @@ class WorkstationPolicy(BaseModel):
         if chosen is not None:
             if not chosen.is_file():
                 raise FileNotFoundError(f"Workstation policy file not found: {chosen}")
-            data = json.loads(chosen.read_text(encoding="utf-8"))
+            data = json.loads(chosen.read_text(encoding="utf-8-sig"))
 
         # Environment overrides (handy for OpenClaw env blocks)
         if os.getenv("KOMPAS_MCP_PROFILE"):
